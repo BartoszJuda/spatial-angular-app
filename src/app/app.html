@@ -1,0 +1,362 @@
+<div class="shell">
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">Angular + Leaflet + mock GeoJSON</p>
+      <h1>{{ title }}</h1>
+    </div>
+
+    <button type="button" class="login-button" (click)="toggleLogin()">
+      {{ isLoggedIn() ? 'Wyloguj' : 'Zaloguj demo' }}
+    </button>
+  </header>
+
+  <nav class="nav">
+    @for (view of views; track view.id) {
+      <button
+        type="button"
+        [class.active]="activeView() === view.id"
+        (click)="setView(view.id)"
+      >
+        {{ view.label }}
+      </button>
+    }
+  </nav>
+
+  @if (!isLoggedIn()) {
+    <section class="card">
+      <h2>Mock logowania</h2>
+      <p>
+        Użytkownik jest wylogowany. W prawdziwej aplikacji tutaj byłby formularz logowania,
+        komunikacja z backendem i obsługa JWT.
+      </p>
+      <button type="button" (click)="toggleLogin()">Zaloguj demo</button>
+    </section>
+  } @else {
+    @if (activeView() === 'dashboard') {
+      <section class="grid stats">
+        <article class="stat-card">
+          <span>Lokalizacje</span>
+          <strong>{{ features().length }}</strong>
+        </article>
+
+        <article class="stat-card">
+          <span>Średni score</span>
+          <strong>{{ averageScore() }}</strong>
+        </article>
+
+        <article class="stat-card">
+          <span>Inwestycje</span>
+          <strong>{{ investmentCount() }}</strong>
+        </article>
+
+        <article class="stat-card">
+          <span>Konkurencja</span>
+          <strong>{{ competitorCount() }}</strong>
+        </article>
+
+        <article class="stat-card">
+          <span>Ryzyka</span>
+          <strong>{{ riskCount() }}</strong>
+        </article>
+      </section>
+
+      <section class="grid two-columns">
+        <article class="card">
+          <h2>Najlepsze lokalizacje</h2>
+
+          <div class="list">
+            @for (feature of bestLocations(); track feature.id) {
+              <button type="button" class="list-item" (click)="showOnMap(feature)">
+                <span>
+                  <strong>{{ feature.name }}</strong>
+                  <small>{{ feature.city }} · {{ feature.category }}</small>
+                </span>
+                <b>{{ feature.score }}</b>
+              </button>
+            }
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>Podsumowanie kategorii</h2>
+
+          <div class="summary">
+            @for (item of categorySummary(); track item.category) {
+              <div>
+                <span>{{ item.category }}</span>
+                <strong>{{ item.count }}</strong>
+              </div>
+            }
+          </div>
+        </article>
+      </section>
+    }
+
+    @if (activeView() === 'locations') {
+      <section class="card">
+        <div class="section-header">
+          <div>
+            <h2>Lokalizacje</h2>
+            <p>Mockowana lista obiektów przestrzennych.</p>
+          </div>
+
+          <button type="button" (click)="setView('new')">Dodaj lokalizację</button>
+        </div>
+
+        <div class="filters">
+          <input
+            type="text"
+            placeholder="Szukaj po nazwie, mieście, adresie..."
+            [ngModel]="query()"
+            (ngModelChange)="setQuery($event)"
+          />
+
+          <select [ngModel]="category()" (ngModelChange)="setCategory($event)">
+            @for (item of categories; track item) {
+              <option [ngValue]="item">{{ item }}</option>
+            }
+          </select>
+
+          <button type="button" (click)="resetFilters()">Wyczyść filtry</button>
+        </div>
+
+        <div class="table">
+          <div class="table-row table-head">
+            <span>Nazwa</span>
+            <span>Kategoria</span>
+            <span>Miasto</span>
+            <span>Score</span>
+            <span>Akcja</span>
+          </div>
+
+          @for (feature of filteredFeatures(); track feature.id) {
+            <div class="table-row">
+              <span>
+                <strong>{{ feature.name }}</strong>
+                <small>{{ feature.address }}</small>
+              </span>
+              <span>{{ feature.category }}</span>
+              <span>{{ feature.city }}</span>
+              <span>{{ feature.score }}</span>
+              <span>
+                <button type="button" (click)="showOnMap(feature)">Pokaż na mapie</button>
+              </span>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    @if (activeView() === 'map') {
+      <section class="map-layout">
+        <aside class="map-panel">
+          <h2>Mapa i analiza trasy</h2>
+
+          <div class="toolbar">
+            <button type="button" (click)="startDrawing()">Rysuj trasę</button>
+            <button type="button" (click)="stopDrawing()">Zakończ</button>
+            <button type="button" (click)="undoPoint()" [disabled]="routePoints().length === 0">
+              Cofnij punkt
+            </button>
+            <button type="button" (click)="clearRoute()" [disabled]="routePoints().length === 0">
+              Wyczyść
+            </button>
+            <button type="button" (click)="saveRoute()" [disabled]="routePoints().length < 2">
+              Zapisz analizę
+            </button>
+          </div>
+
+          <label class="range-control">
+            <strong>Szerokość korytarza analizy: {{ corridorMeters() }} m</strong>
+            <input
+              type="range"
+              min="100"
+              max="3000"
+              step="100"
+              [ngModel]="corridorMeters()"
+              (ngModelChange)="setCorridorMeters($event)"
+            />
+          </label>
+
+          @if (drawingMode()) {
+            <p class="hint">
+              Tryb rysowania aktywny — klikaj na mapie, aby dodawać kolejne punkty polyline.
+            </p>
+          }
+
+          <div class="analysis-cards">
+            <div>
+              <strong>Długość trasy</strong>
+              <span>{{ currentRouteDistance() }} km</span>
+            </div>
+
+            <div>
+              <strong>Obiekty w korytarzu</strong>
+              <span>{{ nearbyRouteFeatures().length }}</span>
+            </div>
+
+            <div>
+              <strong>Konkurencja</strong>
+              <span>{{ nearbyCompetitorsCount() }}</span>
+            </div>
+
+            <div>
+              <strong>Ryzyka</strong>
+              <span>{{ nearbyRisksCount() }}</span>
+            </div>
+
+            <div>
+              <strong>Transport</strong>
+              <span>{{ nearbyTransportCount() }}</span>
+            </div>
+
+            <div>
+              <strong>Potencjał</strong>
+              <span>{{ routePotentialScore() }}/100</span>
+            </div>
+
+            <div>
+              <strong>Rekomendacja</strong>
+              <span>{{ currentRecommendation() }}</span>
+            </div>
+          </div>
+
+          @if (bestRouteLocation()) {
+            <div class="best-box">
+              <p>Najlepsza lokalizacja w korytarzu</p>
+              <strong>{{ bestRouteLocation()?.name }}</strong>
+              <small>{{ bestRouteLocation()?.city }} · score {{ bestRouteLocation()?.score }}</small>
+              <button type="button" (click)="focusBestRouteLocation()">Pokaż</button>
+            </div>
+          }
+
+          @if (selected()) {
+            <div class="selected-box">
+              <p>Wybrany obiekt</p>
+              <strong>{{ selected()?.name }}</strong>
+              <small>{{ selected()?.address }}</small>
+              <span>{{ selected()?.description }}</span>
+            </div>
+          }
+        </aside>
+
+        <div id="map" class="map"></div>
+      </section>
+    }
+
+    @if (activeView() === 'analysis') {
+      <section class="grid two-columns">
+        <article class="card">
+          <h2>Zapisane analizy tras</h2>
+
+          @if (routes().length === 0) {
+            <p>Brak zapisanych analiz.</p>
+          }
+
+          <div class="list">
+            @for (route of routes(); track route.id) {
+              <button type="button" class="list-item" (click)="loadRoute(route)">
+                <span>
+                  <strong>{{ route.name }}</strong>
+                  <small>
+                    {{ route.createdAt }} · {{ route.distanceKm }} km ·
+                    {{ route.nearbyCount }} obiektów
+                  </small>
+                </span>
+                <b>{{ route.recommendation }}</b>
+              </button>
+            }
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>GeoJSON analizy</h2>
+          <p>
+            Ten widok pokazuje dane, które później można wysłać do backendu Python/FastAPI
+            i przeliczyć w PostGIS.
+          </p>
+
+          <pre>{{ exportRouteAnalysisGeoJson() }}</pre>
+        </article>
+      </section>
+    }
+
+    @if (activeView() === 'new') {
+      <section class="grid two-columns">
+        <article class="card">
+          <h2>Dodaj lokalizację</h2>
+
+          <form class="form" (ngSubmit)="addLocation()">
+            <label>
+              Nazwa
+              <input type="text" name="name" [(ngModel)]="form.name" />
+            </label>
+
+            <label>
+              Kategoria
+              <select name="category" [(ngModel)]="form.category">
+                <option value="inwestycja">inwestycja</option>
+                <option value="konkurencja">konkurencja</option>
+                <option value="ryzyko">ryzyko</option>
+                <option value="transport">transport</option>
+                <option value="usluga">usluga</option>
+              </select>
+            </label>
+
+            <label>
+              Miasto
+              <input type="text" name="city" [(ngModel)]="form.city" />
+            </label>
+
+            <label>
+              Adres
+              <input type="text" name="address" [(ngModel)]="form.address" />
+            </label>
+
+            <label>
+              Latitude
+              <input type="number" name="lat" step="0.0001" [(ngModel)]="form.lat" />
+            </label>
+
+            <label>
+              Longitude
+              <input type="number" name="lng" step="0.0001" [(ngModel)]="form.lng" />
+            </label>
+
+            <label>
+              Opis
+              <textarea name="description" rows="4" [(ngModel)]="form.description"></textarea>
+            </label>
+
+            <button type="submit">Dodaj i pokaż na mapie</button>
+          </form>
+        </article>
+
+        <article class="card">
+          <h2>Mock geokodowania</h2>
+
+          <p>
+            Wpisz nazwę miasta, np. Warszawa, Kraków, Wrocław, Gdańsk, Poznań albo Łódź.
+          </p>
+
+          <div class="filters">
+            <input
+              type="text"
+              placeholder="Adres lub miasto"
+              [ngModel]="geoQuery()"
+              (ngModelChange)="geoQuery.set($event)"
+            />
+            <button type="button" (click)="mockGeocode()">Geokoduj mock</button>
+          </div>
+
+          @if (geoResult()) {
+            <p class="hint">{{ geoResult() }}</p>
+          }
+
+          <h3>Eksport lokalizacji GeoJSON</h3>
+          <pre>{{ exportGeoJson() }}</pre>
+        </article>
+      </section>
+    }
+  }
+</div>

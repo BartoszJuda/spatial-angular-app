@@ -1,0 +1,5 @@
+services:
+  spatial-angular-mock:
+    build: .
+    ports:
+      - "8080:80"

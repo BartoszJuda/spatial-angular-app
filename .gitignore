@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.angular/
+.vscode/
+.idea/
+
+coverage/
+
+*.log
+
+.env
+.env.*
