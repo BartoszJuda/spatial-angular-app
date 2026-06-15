@@ -1,0 +1,2 @@
+# spatialAngularApp
+Demo aplikacji geoprzestrzennej
